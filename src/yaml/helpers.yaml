@@ -1,0 +1,5 @@
+input_boolean:
+  ee_utilities_booted:
+    name: "Booted"
+    initial: off
+

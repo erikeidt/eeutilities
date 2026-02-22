@@ -1,0 +1,26 @@
+- alias: EE Set Booted
+  id: "ee_utilities_set_booted"
+  description: ""
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: call_service
+      event_data:
+        domain: homeassistant
+        service: reload_all
+  conditions: []
+  actions:
+    - action: input_boolean.turn_off
+      metadata: {}
+      target:
+        entity_id: input_boolean.ee_utilities_booted
+    - delay:
+        seconds: 15
+    - action: input_boolean.turn_on
+      metadata: {}
+      target:
+        entity_id: input_boolean.ee_utilities_booted
+  mode: single
+
+
