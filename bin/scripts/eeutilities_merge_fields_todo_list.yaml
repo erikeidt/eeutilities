@@ -1,0 +1,77 @@
+script:
+  ee_merge_fields_todo_list:                                                  
+    alias: EE Merge Fields ToDo List
+    description: ""
+    mode: queued
+    max: 100
+    fields:
+      inputtodoid:
+        selector:
+          text: null
+        default: undefined
+        required: true
+      itemname:
+        selector:
+          text: null
+        default: undefined
+        required: true
+      mergefields:
+        selector:
+          text: null
+        default: undefined
+        required: true
+    sequence:
+      - action: todo.get_items
+        metadata: {}
+        target:
+          entity_id: "{{ inputtodoid }}"
+        data:
+          status: needs_action
+        response_variable: todo_items
+      - variables:
+          oldtext: |-
+            {{ 
+              (
+                todo_items['todo.gallipot']['items']
+                | selectattr('summary', 'eq', itemname)
+                | list
+              )
+              [0].description
+            }}
+      - variables:
+          oldobj: |-
+            {{
+              oldtext | 
+                regex_replace("([\+\-a-zA-Z0-9_\.\'\%\’]+)", "\"\\1\"") | 
+                regex_replace("\" \"", " ") | 
+                from_json({})
+            }}
+      - variables:
+          mergeobj: |-
+            {{ 
+              mergefields | 
+                regex_replace("([\+\-a-zA-Z0-9_\.\'\%\’]+)", "\"\\1\"") | 
+                regex_replace("\" \"", " ") |
+                replace("'", "") |
+                from_json({})
+            }}
+      - variables:
+          newobj: "{{ dict(oldobj, **mergeobj) }}"
+      - variables:
+          newtext: |-
+            {{ 
+              newobj | 
+                to_json | 
+                regex_replace('([{:,])', '\\1 ' ) | 
+                replace('}', ' }') |
+                replace('"', '') |
+                replace("'", '')
+            }}
+      - action: todo.update_item
+        metadata: {}
+        target:
+          entity_id: "{{ inputtodoid }}"
+        data:
+          item: "{{ itemname }}"
+          description: "{{ newtext }}"
+

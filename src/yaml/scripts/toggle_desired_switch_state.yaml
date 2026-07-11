@@ -1,0 +1,31 @@
+script:
+  swdst_toggle_desired_state:                                                  
+    alias: SWDST Toggle Desired State
+    description: ""
+    mode: queued
+    max: 3
+    fields:
+      itemid:
+        selector:
+          text: null
+        name: itemid
+    sequence:
+      - variables:
+          value: "{{ states(itemid) }}"
+          toggle: "{{ \"off\" if value == \"on\" else \"on\" }}"
+      - action: notify.persistent_notification
+        metadata: {}
+        data:
+          message: "{{ itemid }}"
+        enabled: false
+      - action: script.turn_on
+        metadata: {}
+        target:
+          entity_id: script.ee_merge_fields_todo_list
+        data:
+          variables:
+            inputtodoid: todo.gallipot
+            itemname: Switch States
+            mergefields:
+              "{{ itemid }}": "{{ toggle }}"
+

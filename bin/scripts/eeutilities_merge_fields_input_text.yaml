@@ -1,0 +1,52 @@
+script:
+  ee_merge_fields_input_text:
+    alias: EE Merge Fields Input Text
+    description: ""
+    mode: parallel
+    max: 100
+    fields:
+      inputtextid:
+        selector:
+          text: null
+        default: undefined
+        required: true
+      mergefields:
+        selector:
+          text: null
+        default: undefined
+        required: true
+    sequence:
+      - variables:
+          oldid: "{{ inputtextid }}"
+          oldtext: "{{ states(oldid) }}"
+      - variables:
+          oldobj: |-
+            {{
+              oldtext | 
+                regex_replace("([\+\-a-zA-Z0-9_\.\'\%\’]+)", "\"\\1\"") | 
+                regex_replace("\" \"", " ") | 
+                from_json
+            }}
+      - variables:
+          mergeobj: |-
+            {{ 
+              mergefields | 
+                regex_replace("([\+\-a-zA-Z0-9_\.\'\%\’]+)", "\"\\1\"") | 
+                regex_replace("\" \"", " ") | 
+                from_json
+            }}
+      - variables:
+          newobj: "{{ dict(oldobj, **mergeobj) }}"
+      - variables:
+          newtext: |-
+            {{ 
+              newobj | to_json | regex_replace('([{:,])', '\\1 ' ) | replace('}', ' }')
+              | replace('"', '')
+            }}
+      - action: input_text.set_value
+        metadata: {}
+        data:
+          value: "{{ newtext }}"
+        target:
+          entity_id: "{{ inputtextid }}"
+

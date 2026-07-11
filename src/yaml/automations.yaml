@@ -1,5 +1,6 @@
 - alias: EE Set Booted
   id: "ee_utilities_set_booted"
+  mode: single
   description: ""
   triggers:
     - trigger: homeassistant
@@ -21,6 +22,183 @@
       metadata: {}
       target:
         entity_id: input_boolean.ee_utilities_booted
-  mode: single
+- alias: SWDST Switch Desired State Watchdog
+  id: swdst_switch_desired_state_watchdog
+  mode: restart
+  description: ""
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_boolean.ee_utilities_booted
+      to:
+        - "on"
+      id: Booted
+    - event_type: call_service
+      event_data:
+        domain: todo
+        service: update_item
+        service_data:
+          item: Switch States
+          entity_id:
+            - todo.gallipot
+      trigger: event
+      id: New Desired State
+    - trigger: event
+      event_type: timer.finished
+      event_data:
+        entity_id: timer.swdst_desired_state_timer
+      id: Timer
+    - event_type: call_service
+      event_data:
+        domain: todo
+        service: update_item
+        service_data:
+          rename: Switch States
+          entity_id:
+            - todo.gallipot
+      trigger: event
+      id: Manually Edited
+  conditions: []
+  actions:
+    - if:
+        - condition: trigger
+          id:
+            - New Desired State
+            - Manually Edited
+      then:
+        - variables:
+            desc: "{{ trigger.event.data.service_data.description }}"
+      else:
+        - action: todo.get_items
+          metadata: {}
+          target:
+            entity_id: todo.gallipot
+          data:
+            status: needs_action
+          response_variable: todoitems
+        - variables:
+            items: "{{ todoitems['todo.gallipot']['items'] }}"
+        - variables:
+            desc: |-
+              {{
+                (items | selectattr('summary', 'eq', 'Switch States' ) | first).description
+              }}
+    - variables:
+        descobj: |-
+          {{
+            desc | 
+              regex_replace("([\+\-a-zA-Z0-9_\.\'\%\’]+)", "\"\\1\"") | 
+              regex_replace("\" \"", " ") | 
+              replace("'", '') |
+              from_json({})
+          }}
+    - variables:
+        desclist: "{{ descobj.items() | list }}"
+    - if:
+        - condition: trigger
+          id:
+            - Timer
+      then:
+        - repeat:
+            for_each: "{{ desclist }}"
+            sequence:
+              - variables:
+                  item: "{{ repeat.item }}"
+                  itemid: "{{ item[0] }}"
+              - action: homeassistant.update_entity
+                metadata: {}
+                data:
+                  entity_id: "{{ itemid }}"
+        - delay:
+            hours: 0
+            minutes: 0
+            seconds: 15
+            milliseconds: 0
+    - variables:
+        changes: "{{ 0 }}"
+    - repeat:
+        for_each: "{{ desclist }}"
+        sequence:
+          - variables:
+              item: "{{ repeat.item }}"
+              itemid: "{{ item[0] }}"
+              itemdesired: "{{ item[1] }}"
+              itemreported: "{{ states(itemid) }}"
+          - if:
+              - condition: template
+                value_template: "{{ itemdesired != itemreported }}"
+            then:
+              - variables:
+                  changes: "{{ changes + 1 }}"
+              - if:
+                  - condition: template
+                    value_template: "{{ itemdesired == 'on' }}"
+                then:
+                  - action: homeassistant.turn_on
+                    metadata: {}
+                    data: {}
+                    target:
+                      entity_id: "{{ itemid }}"
+                    continue_on_error: true
+                else:
+                  - action: homeassistant.turn_off
+                    metadata: {}
+                    data: {}
+                    target:
+                      entity_id: "{{ itemid }}"
+                    continue_on_error: true
+    - if:
+        - condition: template
+          value_template: "{{ changes > 0 }}"
+      then:
+        - action: timer.start
+          metadata: {}
+          target:
+            entity_id: timer.swdst_desired_state_timer
+          data:
+            duration:
+              hours: 0
+              minutes: 1
+              seconds: 0
+        - if:
+            - condition: trigger
+              id:
+                - Timer
+          then:
+            - action: input_number.increment
+              metadata: {}
+              target:
+                entity_id: input_number.swdst_desired_state_action_counter
+              data: {}
+            - if:
+                - condition: template
+                  value_template: |-
+                    {{ 
+                     states('input_number.swdst_desired_state_action_counter') | int(0) > 10 
+                    }}
+              then:
+                - action: notify.persistent_notification
+                  metadata: {}
+                  data:
+                    message: Switches not responding
+      else:
+        - action: timer.start
+          metadata: {}
+          target:
+            entity_id: timer.swdst_desired_state_timer
+          data: {}
+        - if:
+            - condition: template
+              value_template: |-
+                {{ 
+                  states('input_number.swdst_desired_state_action_counter') | int(0) != 0
+                }}
+          then:
+            - action: input_number.set_value
+              metadata: {}
+              target:
+                entity_id: input_number.swdst_desired_state_action_counter
+              data:
+                value: 0
 
 
